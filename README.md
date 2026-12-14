@@ -18,7 +18,7 @@
 - **双发帖入口**：
   - `/feed` 右下角 FAB → 板块默认为空，必须选择板块才能发布；
   - `/board/[slug]` 右下角 FAB → 自动预选当前板块，并显示“发布到：哥谭”提示，仍可改选。
-- **注册审核制**：Supabase Auth 邮箱 + 密码；昵称黑名单；注册后自动建立待审核 profile。
+- **注册审核制**：Supabase Auth 邮箱 + 密码；昵称黑名单；注册成功后自动登录，并直接进入 `/pending` 待审核页。
 - **待审核隔离**：`/feed`、`/board/*` 由 middleware 与页面双重校验，未审核账号会被送到 `/pending`，且看不到发帖按钮。
 - **机构公关徽章**：`profiles.role = 'pr'` 的账号，其动态卡片显示“机构公关”。
 - **真实互动**：点赞、评论均写入 Supabase，RLS 与触发器校验审核状态和昵称，客户端无法伪造作者。
@@ -137,9 +137,11 @@ code .
 - 对 `profiles` 使用列级权限，避免公开泄露 `status`；
 - 创建审核与个人资料的 `security definer` 函数。
 
-### 2. 关闭邮箱确认（测试环境）
+### 2. 关闭邮箱确认（自动登录前置条件）
 
-默认情况下 Supabase 可能要求注册后先点击邮件中的确认链接。为了方便本地测试：
+当前注册逻辑是：注册成功后立即登录，并跳转到 `/pending` 待审核页。
+
+Supabase 在开启邮箱确认时，不允许未验证邮箱的账号登录，因此需要：
 
 1. 进入 **Authentication → Sign In / Providers → Email**（不同版本的 UI 路径可能略有差异：Authentication → Providers → Email）。
 2. 关闭 **Confirm email**。
@@ -147,7 +149,7 @@ code .
 
 关闭后，注册成功会立刻获得登录会话，页面自动进入 `/pending` 待审核页。
 
-> 如果保持邮箱确认开启：注册页会提示“验证邮件已发送”。用户点击邮件链接并登录后，仍然需要管理员审核 `profiles.status`，才能真正发帖。
+> 如果保持邮箱确认开启：注册虽然会创建账号，但自动登录会被 Supabase 拒绝，注册页会提示你先关闭 **Confirm email**。当前版本没有实现邮箱确认回调流程，因此不要把该选项作为自动登录方案。
 
 同时建议确认：
 
@@ -343,7 +345,7 @@ delete from public.posts;
 
 可逐条验证：
 
-- [x] 新用户通过邮箱、密码、昵称注册，注册后进入待审核状态。
+- [x] 新用户通过邮箱、密码、昵称注册，注册成功后自动登录并进入 `/pending` 待审核页。
 - [x] 待审核用户登录后进入 `/pending`，看不到动态流与发帖按钮。
 - [x] 管理员把 `profiles.status` 改为 `approved` 后，用户刷新进入 `/feed`，可发帖。
 - [x] 昵称“蝙蝠侠”在前端被拦截，提示“昵称不能使用已知角色名”；直接调用 API 也会被数据库触发器拦截。
@@ -395,9 +397,18 @@ delete from public.posts;
 
 检查该账号的 `profiles.status` 是否为 `approved`。另外确认 `posts` 的 RLS 策略与列级 `INSERT` 权限已由脚本创建。
 
-### 注册成功但没有自动进入 `/pending`
+### 注册成功但没有自动登录 / 没有进入 `/pending`
 
-如果 Supabase 的 **Confirm email** 仍处于开启状态，注册后没有会话，页面会提示验证邮件已发送。关闭该选项以便测试，或先完成邮箱验证再登录。
+如果 Supabase 的 **Confirm email** 仍处于开启状态，注册后 Supabase 不允许自动登录，页面会提示你先关闭 Confirm email。
+
+处理方式：
+
+1. Supabase → **Authentication → Providers → Email**
+2. 关闭 **Confirm email**
+3. 保存
+4. 使用新的邮箱重新注册
+
+也可以在 Supabase 后台手动确认该用户邮箱后，再让用户正常登录。
 
 ### 管理员改完 `approved`，用户仍停留在待审核页
 

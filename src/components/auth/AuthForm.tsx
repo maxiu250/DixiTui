@@ -8,7 +8,6 @@ import {
   Loader2,
   LockKeyhole,
   Mail,
-  MailCheck,
   ShieldCheck,
   UserRound,
 } from "lucide-react";
@@ -71,14 +70,10 @@ export function AuthForm({
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [confirmationEmail, setConfirmationEmail] = useState<string | null>(
-    null,
-  );
   const nicknameRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setError(null);
-    setConfirmationEmail(null);
     if (mode === "register") {
       window.setTimeout(() => nicknameRef.current?.focus(), 80);
     }
@@ -93,35 +88,6 @@ export function AuthForm({
           <code className="rounded bg-white/70 px-1 py-0.5">.env.local</code>{" "}
           并填写项目 URL 与 anon key，然后重新启动开发服务器。
         </p>
-      </div>
-    );
-  }
-
-  if (confirmationEmail) {
-    return (
-      <div className="flex flex-col items-center py-6 text-center">
-        <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-emerald-100 bg-emerald-50 text-emerald-600">
-          <MailCheck className="h-6 w-6" strokeWidth={1.8} />
-        </span>
-        <h2 className="mt-5 text-[18px] font-semibold text-ink-950">
-          验证邮件已发送
-        </h2>
-        <p className="mt-2 max-w-sm text-[12px] leading-6 text-ink-500">
-          请前往{" "}
-          <span className="font-medium text-ink-900">{confirmationEmail}</span>{" "}
-          完成邮箱验证。验证后再登录，账号仍需管理员审核，通过后才能发布动态。
-        </p>
-        <button
-          type="button"
-          onClick={() => {
-            setConfirmationEmail(null);
-            setMode("login");
-          }}
-          className="mt-6 inline-flex h-11 items-center gap-2 rounded-full bg-midnight px-6 text-[13px] font-medium text-white transition-colors hover:bg-midnight-700"
-        >
-          去登录
-          <ArrowRight className="h-4 w-4" />
-        </button>
       </div>
     );
   }
@@ -215,11 +181,39 @@ export function AuthForm({
         return;
       }
 
+      // 正常情况下（Supabase 关闭 Confirm email），signUp 会直接返回 session。
+      // 这里再加一层自动登录兜底，注册成功后不要求用户手动登录。
       if (!data.session) {
-        setConfirmationEmail(email.trim());
-        return;
+        const {
+          data: autoSignInData,
+          error: autoSignInError,
+        } = await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        });
+
+        if (autoSignInError) {
+          if (
+            autoSignInError.message
+              .toLowerCase()
+              .includes("email not confirmed")
+          ) {
+            setError(
+              "注册成功，但 Supabase 开启了邮箱确认，因此无法自动登录。请在 Supabase 关闭 Confirm email 后重新注册。",
+            );
+          } else {
+            setError(mapAuthError(autoSignInError.message));
+          }
+          return;
+        }
+
+        if (!autoSignInData.session) {
+          setError("注册成功，但自动登录失败，请返回登录页手动登录。");
+          return;
+        }
       }
 
+      // 注册完成后直接带上登录会话进入待审核页。
       window.location.assign("/pending");
     } catch {
       setError("网络连接失败，请稍后重试。");
@@ -437,7 +431,7 @@ export function AuthForm({
       {mode === "register" ? (
         <div className="mt-4 rounded-xl border border-amber-100 bg-amber-50/65 px-3 py-2.5">
           <p className="text-[10px] leading-4 text-amber-800">
-            注册后账号默认为“待审核”，需管理员审核通过后才能发帖、点赞和评论。
+            注册成功后会自动登录，并进入待审核页面。管理员审核通过后才能发帖、点赞和评论。
           </p>
         </div>
       ) : (

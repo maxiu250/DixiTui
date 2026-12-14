@@ -244,10 +244,10 @@ export function AuthForm({
       <div className="flex items-center justify-between">
         <div>
           <p className="text-[9px] font-semibold uppercase tracking-[0.22em] text-ink-300">
-            {mode === "login" ? "Citizen Access" : "New Registration"}
+            {mode === "login" ? "veryCoolEnglish" : "New Registration"}
           </p>
           <h2 className="mt-1.5 text-[21px] font-semibold tracking-[-0.02em] text-ink-950">
-            {mode === "login" ? "回到首页" : "登记账号"}
+            {mode === "login" ? "欢迎来到迪西推" : "登记账号"}
           </h2>
         </div>
         <span className="flex h-9 w-9 items-center justify-center rounded-full border border-black/[0.06] bg-white text-ink-300">
@@ -313,7 +313,7 @@ export function AuthForm({
                 }
                 aria-invalid={liveReservedWarning || undefined}
                 aria-describedby="nickname-hint"
-                placeholder="不要使用已知迪西角色名"
+                placeholder="例如：爬爬爬修女"
                 className={cn(
                   "h-11 w-full rounded-xl border bg-white pl-10 pr-14 text-[13px] text-ink-950 placeholder:text-ink-300 focus:border-midnight/25",
                   liveReservedWarning
